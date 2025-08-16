@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Nexus AI Assistant</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+      :root {
+        --bg-dark: #0f172a; /* slate-900 */
+        --bg-light: #f1f5f9; /* slate-100 */
+        --text-dark: #f8fafc; /* slate-50 */
+        --text-light: #0f172a; /* slate-900 */
+        --header-dark: #1e293b; /* slate-800 */
+        --header-light: #ffffff; /* white */
+        --border-dark: #334155; /* slate-700 */
+        --border-light: #e2e8f0; /* slate-200 */
+        --input-dark: #020617; /* slate-950 */
+        --input-light: #e2e8f0; /* slate-200 */
+        --msg-user-dark: #2563eb; /* blue-600 */
+        --msg-user-light: #3b82f6; /* blue-500 */
+        --msg-model-dark: #334155; /* slate-700 */
+        --msg-model-light: #ffffff; /* white */
+      }
+      html.dark {
+        color-scheme: dark;
+      }
+      body {
+        background-color: var(--bg-light);
+        color: var(--text-light);
+      }
+      html.dark body {
+        background-color: var(--bg-dark);
+        color: var(--text-dark);
+      }
+      .app-container {
+        background-color: var(--bg-light);
+        color: var(--text-light);
+      }
+      html.dark .app-container {
+         background-color: var(--bg-dark);
+        color: var(--text-dark);
+      }
+      .header {
+        background-color: var(--header-light);
+        border-color: var(--border-light);
+      }
+      html.dark .header {
+        background-color: var(--header-dark);
+        border-color: var(--border-dark);
+      }
+       .footer, .image-preview-bar {
+        background-color: var(--header-light);
+        border-color: var(--border-light);
+       }
+      html.dark .footer, html.dark .image-preview-bar {
+        background-color: var(--header-dark);
+        border-color: var(--border-dark);
+      }
+      .input-field {
+        background-color: var(--input-light);
+        color: var(--text-light);
+      }
+      html.dark .input-field {
+        background-color: var(--input-dark);
+        color: var(--text-dark);
+      }
+      .message-user {
+          background-color: var(--msg-user-light);
+      }
+      html.dark .message-user {
+          background-color: var(--msg-user-dark);
+      }
+      .message-model {
+          background-color: var(--msg-model-light);
+          color: var(--text-light);
+      }
+      html.dark .message-model {
+          background-color: var(--msg-model-dark);
+          color: var(--text-dark);
+      }
+      /* For custom scrollbar */
+      ::-webkit-scrollbar { width: 6px; }
+      ::-webkit-scrollbar-track { background: var(--header-dark); }
+      ::-webkit-scrollbar-thumb { background: #475569; border-radius: 3px; }
+      ::-webkit-scrollbar-thumb:hover { background: #64748b; }
+    </style>
+  <script type="importmap">
+{
+  "imports": {
+    "@google/genai": "https://esm.sh/@google/genai@^1.12.0"
+  }
+}
+</script>
+<link rel="stylesheet" href="/index.css">
+</head>
+  <body>
+    <div class="app-container flex flex-col h-screen font-sans">
+      <header class="header p-4 border-b flex justify-between items-center shadow-md">
+        <h1 class="text-xl font-bold">Nexus AI Assistant</h1>
+        <div class="flex items-center space-x-2">
+            <button id="theme-toggle" class="p-2 text-gray-400 hover:text-current transition-colors">
+                <!-- Theme icon will be inserted here by JS -->
+            </button>
+            <button id="tts-toggle" class="p-2 text-gray-400 hover:text-current transition-colors">
+                <!-- Speaker icon will be inserted here by JS -->
+            </button>
+        </div>
+      </header>
+      
+      <main class="flex-1 overflow-y-auto p-4 md:p-6">
+        <div id="message-list" class="max-w-4xl mx-auto space-y-6">
+          <!-- Messages will be dynamically inserted here -->
+        </div>
+        <div id="messages-end"></div>
+      </main>
+
+      <footer class="w-full">
+         <div id="image-preview-container" class="image-preview-bar p-2 text-center text-sm relative hidden">
+            <img id="image-preview" src="" alt="Preview" class="h-16 w-16 object-cover inline-block rounded-md"/>
+            <button id="remove-image-btn" class="absolute top-0 right-2 text-white bg-red-600 rounded-full h-5 w-5 flex items-center justify-center text-xs font-bold">&times;</button>
+          </div>
+        
+        <form id="input-form" class="footer p-4 flex items-center space-x-3 border-t">
+          <input type="file" id="file-input" class="hidden" accept="image/*" />
+          <button type="button" id="attach-file-btn" class="p-2 text-gray-400 hover:text-current disabled:text-gray-600 transition-colors">
+             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-6 h-6">
+                <path fill-rule="evenodd" d="M18.97 3.659a2.25 2.25 0 0 0-3.182 0l-10.5 10.5a.75.75 0 0 0 1.06 1.06l10.5-10.5a.75.75 0 0 1 1.06 0Zm-4.594 4.594a2.25 2.25 0 0 0-3.182 0L3.422 15.927a2.25 2.25 0 0 0 0 3.182.75.75 0 0 0 1.06-1.061 1.053 1.053 0 0 1-.018-1.043l7.76-7.761a.75.75 0 0 1 1.06 0Zm-4.664 4.665a2.25 2.25 0 0 0-3.182 0L3.345 19.95a.75.75 0 0 0 1.061 1.06l3.182-3.182a.75.75 0 0 1 1.06 0Z" clip-rule="evenodd" />
+             </svg>
+          </button>
+
+          <input type="text" id="input-field" placeholder="Ask me anything..." class="input-field flex-1 placeholder-gray-500 p-3 rounded-full focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all" />
+
+          <button type="button" id="mic-btn" class="p-2 text-gray-400 hover:text-current disabled:text-gray-600 transition-colors">
+            <!-- Microphone icon will be inserted here by JS -->
+          </button>
+
+          <button type="submit" id="send-btn" class="bg-blue-600 hover:bg-blue-700 disabled:bg-slate-600 text-white rounded-full p-3 transition-colors">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-6 h-6">
+                <path d="M3.478 2.404a.75.75 0 0 0-.926.941l2.432 7.905H13.5a.75.75 0 0 1 0 1.5H4.984l-2.432 7.905a.75.75 0 0 0 .926.94 60.519 60.519 0 0 0 18.445-8.986.75.75 0 0 0 0-1.218A60.517 60.517 0 0 0 3.478 2.404Z" />
+            </svg>
+          </button>
+        </form>
+      </footer>
+    </div>
+    
+    <script type="module">
+      import { GoogleGenAI, Type } from "@google/genai";
+
+      // --- DOM ELEMENTS ---
+      const messageContainer = document.getElementById('message-list');
+      const messagesEnd = document.getElementById('messages-end');
+      const inputForm = document.getElementById('input-form');
+      const inputField = document.getElementById('input-field');
+      const sendButton = document.getElementById('send-btn');
+      const micButton = document.getElementById('mic-btn');
+      const attachFileButton = document.getElementById('attach-file-btn');
+      const fileInput = document.getElementById('file-input');
+      const imagePreviewContainer = document.getElementById('image-preview-container');
+      const imagePreview = document.getElementById('image-preview');
+      const removeImageButton = document.getElementById('remove-image-btn');
+      const ttsToggleButton = document.getElementById('tts-toggle');
+      const themeToggleButton = document.getElementById('theme-toggle');
+
+      // --- STATE ---
+      let messages = [];
+      let isLoading = false;
+      let isListening = false;
+      let attachedFile = null;
+      let imagePreviewUrl = '';
+      let isTtsEnabled = true;
+      let recognition = null;
+      let activeTimers = {}; // Store timer intervals
+
+      // --- ICONS ---
+      const Icons = {
+          Microphone: (isListening) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-6 h-6 transition-colors ${isListening ? 'text-red-500' : ''}"><path d="M8.25 4.5a3.75 3.75 0 1 1 7.5 0v8.25a3.75 3.75 0 1 1-7.5 0V4.5Z" /><path d="M6 10.5a.75.75 0 0 1 .75.75v1.5a5.25 5.25 0 1 0 10.5 0v-1.5a.75.75 0 0 1 1.5 0v1.5a6.75 6.75 0 1 1-13.5 0v-1.5a.75.75 0 0 1 .75-.75Z" /></svg>`,
+          SpeakerOn: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-6 h-6"><path d="M13.5 4.06c0-1.336-1.616-2.005-2.56-1.06l-4.5 4.5H4.508c-1.141 0-2.318.664-2.66 1.905A9.76 9.76 0 0 0 1.5 12c0 .898.121 1.768.35 2.595.341 1.24 1.518 1.905 2.66 1.905H6.44l4.5 4.5c.944.945 2.56.276 2.56-1.06V4.06ZM18.584 12c0-1.857-.87-3.53-2.288-4.618l-1.24 1.24A2.989 2.989 0 0 1 15.75 12a2.989 2.989 0 0 1-.673 1.878l1.24 1.24C17.714 15.53 18.584 13.857 18.584 12ZM20.93 12c0-2.923-1.385-5.52-3.646-7.23l-1.24 1.24A5.47 5.47 0 0 1 18.75 12a5.47 5.47 0 0 1-2.706 4.79l1.24 1.24C19.546 17.52 20.93 14.923 20.93 12Z" /></svg>`,
+          SpeakerOff: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-6 h-6"><path d="M13.5 4.06c0-1.336-1.616-2.005-2.56-1.06l-4.5 4.5H4.508c-1.141 0-2.318.664-2.66 1.905A9.76 9.76 0 0 0 1.5 12c0 .898.121 1.768.35 2.595.341 1.24 1.518 1.905 2.66 1.905H6.44l4.5 4.5c.944.945 2.56.276 2.56-1.06V4.06Z" /><path fill-rule="evenodd" d="M17.842 15.158 16.38 13.696a.75.75 0 0 1 1.06-1.06l1.462 1.462a.75.75 0 0 1-1.06 1.06ZM21.192 18.508l-9-9a.75.75 0 0 1 1.06-1.06l9 9a.75.75 0 0 1-1.06 1.06Z" clip-rule="evenodd" /><path fill-rule="evenodd" d="m16.38 10.304 1.462-1.462a.75.75 0 0 1 1.06 1.06l-1.462 1.462a.75.75 0 0 1-1.06-1.06Z" clip-rule="evenodd" /></svg>`,
+          Sun: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-6 h-6"><path d="M12 2.25a.75.75 0 0 1 .75.75v2.25a.75.75 0 0 1-1.5 0V3a.75.75 0 0 1 .75-.75ZM7.5 12a4.5 4.5 0 1 1 9 0 4.5 4.5 0 0 1-9 0ZM18.894 6.106a.75.75 0 0 1 0 1.06l-1.591 1.59a.75.75 0 1 1-1.06-1.061l1.59-1.59a.75.75 0 0 1 1.061 0ZM21.75 12a.75.75 0 0 1-.75.75h-2.25a.75.75 0 0 1 0-1.5h2.25a.75.75 0 0 1 .75.75ZM17.803 17.803a.75.75 0 0 1-1.06 0l-1.59-1.59a.75.75 0 0 1 1.06-1.06l1.59 1.59a.75.75 0 0 1 0 1.06ZM12 18a.75.75 0 0 1 .75.75v2.25a.75.75 0 0 1-1.5 0v-2.25A.75.75 0 0 1 12 18ZM7.297 16.703a.75.75 0 0 1 0-1.06l1.59-1.59a.75.75 0 0 1 1.06 1.06l-1.59 1.59a.75.75 0 0 1-1.06 0ZM4.5 12a.75.75 0 0 1-.75.75H1.5a.75.75 0 0 1 0-1.5h2.25a.75.75 0 0 1 .75.75ZM6.106 5.106a.75.75 0 0 1 1.06 0l1.59 1.59a.75.75 0 0 1-1.06 1.06l-1.59-1.59a.75.75 0 0 1 0-1.06Z" /></svg>`,
+          Moon: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-6 h-6"><path fill-rule="evenodd" d="M9.528 1.718a.75.75 0 0 1 .162.819A8.97 8.97 0 0 0 9 6a9 9 0 0 0 9 9 8.97 8.97 0 0 0 3.463-.69.75.75 0 0 1 .981.981A10.503 10.503 0 0 1 18 19.5a10.5 10.5 0 0 1-10.5-10.5c0-1.798.44-3.507 1.226-5.022a.75.75 0 0 1 .802-.162Z" clip-rule="evenodd" /></svg>`,
+      };
+
+      // --- GEMINI SERVICE LOGIC ---
+      if (!process.env.API_KEY) {
+          console.error("API_KEY environment variable not set. AI features will not work.");
+      }
+
+      const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
+      const model = "gemini-2.5-flash";
+
+      const knownAppSchemes = {
+        // Communication & Social
+        'instagram': 'instagram://', 'facebook': 'fb://', 'messenger': 'fb-messenger://', 'twitter': 'twitter://', 'x': 'twitter://', 'whatsapp': 'whatsapp://', 'snapchat': 'snapchat://', 'tiktok': 'tiktok://', 'linkedin': 'linkedin://', 'pinterest': 'pinterest://', 'slack': 'slack://', 'discord': 'discord://', 'telegram': 'tg://', 'zoom': 'zoomus://', 'skype': 'skype://', 'teams': 'msteams://', 'microsoft teams': 'msteams://', 'reddit': 'reddit://',
+        // Music & Video
+        'spotify': 'spotify:', 'apple music': 'music://', 'youtube': 'youtube://', 'netflix': 'nflx://', 'hulu': 'hulu://', 'disney+': 'disneyplus://', 'amazon prime video': 'primevideo://', 'twitch': 'twitch://', 'soundcloud': 'soundcloud://', 'pandora': 'pandora://',
+        // Navigation & Travel
+        'maps': 'googlemaps://', 'google maps': 'googlemaps://', 'waze': 'waze://', 'uber': 'uber://', 'lyft': 'lyft://', 'airbnb': 'airbnb://',
+        // Productivity & Utilities
+        'gmail': 'googlegmail://', 'outlook': 'ms-outlook://', 'google drive': 'googledrive://', 'drive': 'googledrive://', 'dropbox': 'dbx-dropbox://', 'google photos': 'googlephotos://', 'photos': 'googlephotos://', 'google calendar': 'googlecalendar://', 'calendar': 'googlecalendar://', 'google docs': 'googledocs://', 'docs': 'googledocs://', 'google sheets': 'googlesheets://', 'sheets': 'googlesheets://', 'google slides': 'googleslides://', 'slides': 'googleslides://', 'evernote': 'evernote://', 'trello': 'trello://', 'asana': 'asana://', 'notion': 'notion://',
+        // Shopping & Food
+        'amazon': 'amazon://', 'ebay': 'ebay://', 'etsy': 'etsy://', 'walmart': 'walmart://', 'target': 'target://', 'doordash': 'doordash://', 'grubhub': 'grubhub://', 'uber eats': 'ubereats://',
+        // Finance
+        'paypal': 'paypal://', 'venmo': 'venmo://', 'cash app': 'cashapp://',
+        // Other
+        'duolingo': 'duolingo://',
+    };
+
+      const fileToGenerativePart = async (file) => {
+        const base64EncodedDataPromise = new Promise((resolve) => {
+          const reader = new FileReader();
+          reader.onloadend = () => resolve((reader.result).split(',')[1]);
+          reader.readAsDataURL(file);
+        });
+        return {
+          inlineData: { data: await base64EncodedDataPromise, mimeType: file.type },
+        };
+      };
+      
+      const intentSchema = {
+          type: Type.OBJECT,
+          properties: {
+              music: { type: Type.OBJECT, properties: { platform: { type: Type.STRING }, query: { type: Type.STRING } } },
+              youtube: { type: Type.OBJECT, properties: { query: { type: Type.STRING } } },
+              call: { type: Type.OBJECT, properties: { number: { type: Type.STRING } } },
+              website: { type: Type.OBJECT, properties: { url: { type: Type.STRING } } },
+              map: { type: Type.OBJECT, properties: { query: { type: Type.STRING } } },
+              openApp: { type: Type.OBJECT, properties: { appName: { type: Type.STRING } } },
+              webSearch: { type: Type.OBJECT, properties: { query: { type: Type.STRING } } },
+              timer: { type: Type.OBJECT, properties: { durationSeconds: {type: Type.NUMBER}, description: {type: Type.STRING} } },
+              reminder: { type: Type.OBJECT, properties: { delaySeconds: {type: Type.NUMBER}, content: {type: Type.STRING} } },
+              calculation: { type: Type.OBJECT, properties: { expression: { type: Type.STRING } } },
+              uiControl: { type: Type.OBJECT, properties: { action: {type: Type.STRING, enum: ['toggle_theme', 'light_mode', 'dark_mode']} } },
+              generalResponse: { type: Type.STRING },
+          },
+      };
+
+      const getAssistantResponse = async (prompt, attachedFile) => {
+        try {
+          const parts = [{ text: prompt }];
+          if (attachedFile) parts.push(await fileToGenerativePart(attachedFile));
+
+          const systemInstruction = `You are a powerful multipurpose AI assistant. Analyze the user's prompt to determine their intent and respond in JSON format conforming to the schema. Populate ONLY ONE intent field; all others must be null.
+          
+          INTENT RULES:
+          - openApp: HIGHEST PRIORITY. If the user says "open [service name]" (e.g., "open YouTube", "open Spotify"), ALWAYS use this intent. Do NOT use 'website'.
+          - youtube: Use if the user wants to WATCH or SEARCH for a video on YouTube. For just opening the app, use 'openApp'.
+          - music: For playing music on any platform OTHER than YouTube.
+          - website: For opening a specific domain name (e.g., "espn.com"). Do NOT use for services that are known apps.
+          - timer/reminder: Parse time expressions (e.g., "10 minutes", "1 hour 30 seconds") into total seconds.
+          - calculation: For math problems, conversions, etc. Provide the expression.
+          - webSearch: For any query requiring real-time, factual, or up-to-date information.
+          - uiControl: For requests to change the app's appearance (e.g., "light mode", "dark theme").
+          - generalResponse: For conversation, jokes, image analysis, or if no other intent fits.`;
+          
+          const intentResponse = await ai.models.generateContent({
+              model,
+              contents: { role: 'user', parts },
+              config: { systemInstruction, responseMimeType: "application/json", responseSchema: intentSchema }
+          });
+
+          const intentData = JSON.parse(intentResponse.text.trim());
+          
+          if (intentData.openApp?.appName) {
+              const { appName } = intentData.openApp;
+              const normalized = appName.toLowerCase().trim();
+              const scheme = knownAppSchemes[normalized];
+              if (scheme) {
+                  return { text: `Opening ${appName}...`, actions: [{ label: `Open ${appName}`, url: scheme }] };
+              }
+              const url = `https://www.google.com/search?q=${encodeURIComponent(`open ${appName} app`)}`;
+              return { text: `I can't open "${appName}" directly, but this link might help.`, actions: [{ label: `Find ${appName}`, url }] };
+          }
+          if (intentData.youtube?.query) {
+              const { query } = intentData.youtube;
+              const searchUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`;
+              window.open(searchUrl, '_blank');
+              return { text: `Opening YouTube search results for "${query}".` };
+          }
+          if (intentData.music?.query && intentData.music?.platform) {
+              const { platform, query } = intentData.music;
+              const url = platform.toLowerCase().includes('spotify') ? `spotify:search:${encodeURIComponent(query)}` : `https://www.google.com/search?q=${encodeURIComponent(`play ${query} on ${platform}`)}`;
+              return { text: `Playing "${query}" on ${platform}.`, actions: [{ label: `Play on ${platform}`, url }] };
+          }
+          if (intentData.call?.number) {
+              const { number } = intentData.call;
+              return { text: `Calling ${number}.`, actions: [{ label: `Call ${number}`, url: `tel:${number.replace(/\s/g, '')}` }] };
+          }
+          if (intentData.website?.url) {
+              let { url } = intentData.website;
+              if (!url.startsWith('http')) url = `https://${url}`;
+              const hostname = new URL(url).hostname;
+              return { text: `Opening ${hostname}.`, actions: [{ label: `Open ${hostname}`, url }] };
+          }
+           if (intentData.map?.query) {
+              const { query } = intentData.map;
+              return { text: `Finding "${query}" on Maps.`, actions: [{ label: 'Open in Google Maps', url: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}` }] };
+          }
+          if (intentData.timer?.durationSeconds) {
+              const { durationSeconds, description } = intentData.timer;
+              const timerId = `timer_${Date.now()}`;
+              startTimer(timerId, durationSeconds);
+              return { text: `OK, starting a timer for ${description || formatDuration(durationSeconds)}.`, timerId, duration: durationSeconds };
+          }
+          if (intentData.reminder?.delaySeconds && intentData.reminder?.content) {
+              const { delaySeconds, content } = intentData.reminder;
+              const reminderTime = Date.now() + delaySeconds * 1000;
+              let reminders = JSON.parse(localStorage.getItem('reminders') || '[]');
+              reminders.push({ id: `rem_${Date.now()}`, time: reminderTime, text: content });
+              localStorage.setItem('reminders', JSON.stringify(reminders));
+              return { text: `OK, I'll remind you to "${content}".` };
+          }
+          if (intentData.uiControl?.action) {
+              const { action } = intentData.uiControl;
+              handleThemeChange(action);
+              return { text: `Sure, I've adjusted the theme.` };
+          }
+          if (intentData.calculation?.expression || intentData.webSearch?.query || intentData.generalResponse) {
+              const query = intentData.calculation?.expression || intentData.webSearch?.query || prompt;
+              const directResponse = await ai.models.generateContent({ model, contents: { role: 'user', parts: [{ text: query }] } });
+              const responseText = directResponse.text.trim();
+              const searchUrl = `https://www.google.com/search?q=${encodeURIComponent(query)}`;
+              return { text: responseText, actions: [{ label: `Search Google for "${query}"`, url: searchUrl }] };
+          }
+
+          // Fallback
+          return { text: `I'm not sure how to handle that. Here are some search results.`, actions: [{ label: `Search Google for "${prompt}"`, url: `https://www.google.com/search?q=${encodeURIComponent(prompt)}` }] };
+
+        } catch (error) {
+            console.error("Error getting assistant response:", error);
+            return { text: "Sorry, I encountered an error. Please try again." };
+        }
+      };
+
+      // --- UI & APP LOGIC ---
+
+      const scrollToBottom = () => messagesEnd.scrollIntoView({ behavior: 'smooth' });
+
+      const renderMessages = () => {
+          messageContainer.innerHTML = '';
+          messages.forEach(msg => {
+              let messageHtml = '';
+              if (msg.role === 'user') {
+                  messageHtml = `<div class="flex justify-end"><div class="message-user rounded-lg rounded-br-none p-3 max-w-lg text-white">${msg.imagePreview ? `<img src="${msg.imagePreview}" alt="User upload" class="rounded-md mb-2 max-h-48" />` : ''}<p>${msg.text}</p></div></div>`;
+              } else {
+                  const actionsHtml = msg.actions?.map(a => `<a href="${a.url}" target="_blank" rel="noopener noreferrer" class="bg-blue-500 hover:bg-blue-600 text-white font-bold py-2 px-4 rounded-full text-sm transition-colors">${a.label}</a>`).join('') || '';
+                  const sourcesHtml = msg.sources?.map((s, i) => `<a href="${s.uri}" target="_blank" rel="noopener noreferrer" class="text-blue-400 hover:text-blue-300 text-sm truncate" title="${s.uri}">${i + 1}. ${s.title}</a>`).join('') || '';
+                  const youtubeHtml = msg.youtubeVideoId ? `<div class="mt-3 aspect-video"><iframe class="w-full h-full rounded-md" src="https://www.youtube.com/embed/${msg.youtubeVideoId}?autoplay=1" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe></div>` : '';
+                  const timerHtml = msg.timerId ? `<div class="mt-3 font-mono text-lg" data-timer-id="${msg.timerId}">${formatDuration(msg.duration)}</div>` : '';
+                  
+                  messageHtml = `<div class="flex justify-start"><div class="message-model rounded-lg rounded-bl-none p-3 max-w-lg">${msg.isLoading ? `<div class="flex items-center space-x-2"><div class="w-2 h-2 rounded-full bg-blue-400 animate-pulse" style="animation-delay:0s"></div><div class="w-2 h-2 rounded-full bg-blue-400 animate-pulse" style="animation-delay:0.2s"></div><div class="w-2 h-2 rounded-full bg-blue-400 animate-pulse" style="animation-delay:0.4s"></div></div>` : `<p class="whitespace-pre-wrap">${msg.text}</p>${youtubeHtml}${timerHtml}${msg.actions ? `<div class="mt-3 flex flex-wrap gap-2">${actionsHtml}</div>` : ''}${msg.sources ? `<div class="mt-4 border-t border-slate-600 pt-3"><h4 class="text-xs font-semibold text-gray-400 mb-2">Sources:</h4><div class="flex flex-col space-y-2">${sourcesHtml}</div></div>` : ''}`}</div></div>`;
+              }
+              messageContainer.insertAdjacentHTML('beforeend', messageHtml);
+          });
+          scrollToBottom();
+      };
+      
+      const updateUIState = () => {
+          sendButton.disabled = isLoading || (!inputField.value.trim() && !attachedFile);
+          [inputField, micButton, attachFileButton].forEach(el => el.disabled = isLoading);
+          micButton.innerHTML = Icons.Microphone(isListening);
+          inputField.placeholder = isListening ? 'Listening...' : 'Ask me anything...';
+          ttsToggleButton.innerHTML = isTtsEnabled ? Icons.SpeakerOn : Icons.SpeakerOff;
+          themeToggleButton.innerHTML = document.documentElement.classList.contains('dark') ? Icons.Sun : Icons.Moon;
+          imagePreviewContainer.classList.toggle('hidden', !imagePreviewUrl);
+          if(imagePreviewUrl) imagePreview.src = imagePreviewUrl;
+      };
+
+      const speak = (text) => {
+          if (!isTtsEnabled || !text) return;
+          window.speechSynthesis.cancel();
+          window.speechSynthesis.speak(new SpeechSynthesisUtterance(text));
+      };
+
+      const handleSend = async (voiceInput) => {
+          const currentInput = voiceInput || inputField.value;
+          if (!currentInput.trim() && !attachedFile) return;
+          isLoading = true;
+          messages.push({ role: 'user', text: currentInput, imagePreview: imagePreviewUrl || undefined });
+          messages.push({ role: 'model', isLoading: true });
+          renderMessages();
+          updateUIState();
+          const response = await getAssistantResponse(currentInput, attachedFile);
+          inputField.value = '';
+          attachedFile = null;
+          imagePreviewUrl = '';
+          fileInput.value = '';
+          const modelMessage = { role: 'model', ...response };
+          speak(modelMessage.text);
+          messages.pop(); // Remove loading indicator
+          messages.push(modelMessage);
+          isLoading = false;
+          renderMessages();
+          updateUIState();
+      };
+      
+      const formatDuration = (totalSeconds) => {
+        const hours = Math.floor(totalSeconds / 3600);
+        const minutes = Math.floor((totalSeconds % 3600) / 60);
+        const seconds = totalSeconds % 60;
+        return [hours, minutes, seconds].map(v => v.toString().padStart(2, '0')).join(':');
+      }
+
+      const startTimer = (timerId, duration) => {
+          let remaining = duration;
+          const timerInterval = setInterval(() => {
+              remaining--;
+              const timerElement = document.querySelector(`[data-timer-id="${timerId}"]`);
+              if (timerElement) timerElement.textContent = formatDuration(remaining);
+              if (remaining <= 0) {
+                  clearInterval(timerInterval);
+                  if (timerElement) timerElement.textContent = "Time's up!";
+                  new Audio('https://actions.google.com/sounds/v1/alarms/alarm_clock.ogg').play();
+                  delete activeTimers[timerId];
+              }
+          }, 1000);
+          activeTimers[timerId] = timerInterval;
+      };
+
+      const checkReminders = () => {
+          let reminders = JSON.parse(localStorage.getItem('reminders') || '[]');
+          const now = Date.now();
+          const dueReminders = reminders.filter(r => r.time <= now);
+          if (dueReminders.length > 0) {
+              reminders = reminders.filter(r => r.time > now);
+              localStorage.setItem('reminders', JSON.stringify(reminders));
+              dueReminders.forEach(r => {
+                  messages.push({ role: 'model', text: `🔔 Reminder: ${r.text}` });
+                  speak(`Reminder: ${r.text}`);
+              });
+              renderMessages();
+          }
+      };
+
+      const handleThemeChange = (action) => {
+        const isDark = document.documentElement.classList.contains('dark');
+        if (action === 'toggle_theme' || (action === 'light_mode' && isDark) || (action === 'dark_mode' && !isDark)) {
+            document.documentElement.classList.toggle('dark');
+        }
+        updateUIState();
+      };
+
+      // --- INITIALIZATION & EVENT LISTENERS ---
+      const initializeApp = () => {
+          inputForm.addEventListener('submit', (e) => { e.preventDefault(); handleSend(); });
+          micButton.addEventListener('click', () => {
+            if (!recognition) return;
+            isListening ? recognition.stop() : recognition.start()
+          });
+          attachFileButton.addEventListener('click', () => fileInput.click());
+          fileInput.addEventListener('change', (e) => {
+              if (e.target.files?.[0]) {
+                  attachedFile = e.target.files[0];
+                  imagePreviewUrl = URL.createObjectURL(attachedFile);
+                  updateUIState();
+              }
+          });
+          removeImageButton.addEventListener('click', () => { attachedFile = null; imagePreviewUrl = ''; fileInput.value = ''; updateUIState(); });
+          ttsToggleButton.addEventListener('click', () => { isTtsEnabled = !isTtsEnabled; updateUIState(); });
+          themeToggleButton.addEventListener('click', () => handleThemeChange('toggle_theme'));
+          inputField.addEventListener('input', updateUIState);
+          
+          const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+          if (SpeechRecognition) {
+              recognition = new SpeechRecognition();
+              recognition.continuous = false;
+              recognition.interimResults = true;
+              recognition.onstart = () => { isListening = true; updateUIState(); };
+              recognition.onend = () => { isListening = false; updateUIState(); };
+              recognition.onerror = (e) => console.error('Speech recognition error:', e.error);
+              recognition.onresult = (e) => {
+                  const transcript = Array.from(e.results).map(r => r[0].transcript).join('');
+                  inputField.value = transcript;
+                  updateUIState();
+                  if (e.results[0].isFinal) handleSend(transcript);
+              };
+          } else {
+              console.warn("Speech Recognition not supported.");
+              micButton.style.display = 'none';
+          }
+          
+          setInterval(checkReminders, 5000); // Check for reminders every 5 seconds
+          // Set initial theme based on system preference
+          if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches && !document.documentElement.classList.contains('dark')) {
+             document.documentElement.classList.add('dark');
+          }
+
+          updateUIState();
+      };
+
+      initializeApp();
+    </script>
+  <script type="module" src="/index.tsx"></script>
+</body>
+</html>
